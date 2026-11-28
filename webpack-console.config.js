@@ -1,6 +1,8 @@
 const path = require("path");
 
 module.exports = {
+  mode: "production",
+  target: "node",
   entry: "./ipd/main.ts",
   module: {
     rules: [
