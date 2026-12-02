@@ -19,7 +19,9 @@ test("seed zero advances through the specified unsigned 32-bit sequence", () => 
 });
 
 test("historical run sizes remain available and generation zero can run alone", () => {
-  assert.deepEqual(parseOptions([]), { seed: undefined, population: 25, generations: 1000, rounds: 100 });
+  const { seed, ...defaults } = parseOptions([]);
+  assert.ok(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff);
+  assert.deepEqual(defaults, { population: 25, generations: 1000, rounds: 100 });
   const output = execFileSync(process.execPath, [
     entry, "--seed", "4294967295", "--population", "1", "--generations", "0", "--rounds", "1",
   ], { encoding: "utf8", timeout: 5000 }).trim().split(/\r?\n/);

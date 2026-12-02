@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { GENERATIONS, ITERATIONS, PLAYERS } from "./constants";
 
 const ranges = new Map<string, [number, number]>([
@@ -23,7 +24,7 @@ export function parseOptions(args: string[]) {
         values.set(flag, value);
     }
     return {
-        seed: values.get("--seed"),
+        seed: values.get("--seed") ?? randomBytes(4).readUInt32LE(),
         population: values.get("--population") ?? PLAYERS,
         generations: values.get("--generations") ?? GENERATIONS,
         rounds: values.get("--rounds") ?? ITERATIONS,

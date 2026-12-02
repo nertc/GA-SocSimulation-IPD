@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { MovesTable } from "./moves-table";
 import { parseOptions } from "./options";
 import { playGame } from "./play-game";
@@ -7,9 +6,8 @@ import { seededRandom } from "./random";
 
 async function main(args: string[]) {
     const options = parseOptions(args);
-    const seed = options.seed ?? randomBytes(4).readUInt32LE();
-    const random = seededRandom(seed);
-    console.log(JSON.stringify({ ...options, seed }));
+    const random = seededRandom(options.seed);
+    console.log(JSON.stringify(options));
 
     const players = Array.from({ length: options.population }, () => new Prisoner(undefined, new MovesTable(random)));
     let generation = 0;

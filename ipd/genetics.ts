@@ -51,14 +51,12 @@ export class Genetics {
 
     const target = roll * total;
     let cumulative = 0;
-    let lastPositive = 0;
     for (let i = 0; i < weights.length; ++i) {
-      if (weights[i] > 0) lastPositive = i;
       cumulative += weights[i];
       if (target < cumulative) return prisoners[i];
     }
     // Floating-point multiplication can round a target up to the total.
-    return prisoners[lastPositive];
+    return prisoners[prisoners.length - 1];
   }
 
   public static breed(prisoners: Prisoner[], random = Math.random): Prisoner[] {
