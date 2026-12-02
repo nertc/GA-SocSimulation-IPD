@@ -1,10 +1,10 @@
 # How does cooperation evolve in the iterated prisoner's dilemma?
 
-This TypeScript console program implements David Tsiklauri's 2023 bachelor's thesis, “გენური ალგორითმები და სოციუმის სიმულაცია,” at Caucasus University. Each player carries an 85-entry strategy that chooses cooperation or defection from up to three previous rounds. Every player faces every strategy in its generation, including its own. Tournament scores influence which strategies pass their decisions to the next generation.
+This TypeScript console program implements David Tsiklauri's 2023 bachelor's thesis, "გენური ალგორითმები და სოციუმის სიმულაცია" ("Genetic Algorithms and Simulation of the Society") at Caucasus University. Each player carries an 85-entry strategy that chooses cooperation or defection from up to three previous rounds. Every player faces every strategy in its generation, including its own. Tournament scores influence which strategies pass their decisions to the next generation.
 
 ## Run a small experiment
 
-Use Node.js **24 LTS** and its bundled npm. The commands below were tested with Node 24.22.3 and npm 11.19.1. Run them from the repository root. [Node.js release schedule](https://nodejs.org/en/about/previous-releases)
+Use Node.js **24 LTS** and its bundled npm. The commands below were tested with Node 24.22.3 and npm 11.19.1. Run them from the repository root.
 
 ```sh
 npm ci
