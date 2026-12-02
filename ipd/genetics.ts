@@ -1,116 +1,78 @@
-import {
-  CROSS_PROB,
-  HISTORY_CHOICES_COUNT,
-  HISTORY_LEN,
-  MUTATE_PROB,
-  PLAYER_MAX_MULT,
-} from "./constants";
-import { MovesTable } from "./moves-table";
+import { CROSS_PROB, HISTORY_KEYS, MUTATE_PROB, PLAYER_MAX_MULT } from "./constants";
 import { Prisoner } from "./prisoner";
 
 export class Genetics {
-  public static crossover(
-    prisoner1: Prisoner,
-    prisoner2: Prisoner
-  ): [Prisoner, Prisoner] {
-    const child1 = new Prisoner();
-    const child2 = new Prisoner();
-
-    if (Math.random() > CROSS_PROB) {
-      return [child1, child2];
-    }
-
-    const partSize = Math.floor(Math.random() * HISTORY_CHOICES_COUNT);
-    let children = [child1, child2];
-    for (
-      let matchesPlayed = 0, matches = 0;
-      matchesPlayed < HISTORY_LEN;
-      ++matchesPlayed
-    ) {
-      const binMaxNum = Math.pow(2, matchesPlayed * 2);
-      for (let history = 0; history < binMaxNum; ++history, ++matches) {
-        if (matches === partSize) {
-          children = [child2, child1];
-        }
-        const key = MovesTable.hashMove(history.toString(2), binMaxNum);
-        children[0].moves.setMove(key, prisoner1.moves.getMove(key));
-        children[1].moves.setMove(key, prisoner2.moves.getMove(key));
+  public static crossover(first: Prisoner, second: Prisoner, random = Math.random): [Prisoner, Prisoner] {
+    const child1 = new Prisoner(undefined, first.moves.clone());
+    const child2 = new Prisoner(undefined, second.moves.clone());
+    if (random() < CROSS_PROB) {
+      const cut = Math.floor(random() * HISTORY_KEYS.length);
+      for (const key of HISTORY_KEYS.slice(cut)) {
+        child1.moves.setMove(key, second.moves.getMove(key));
+        child2.moves.setMove(key, first.moves.getMove(key));
       }
     }
-
     return [child1, child2];
   }
 
-  public static mutate(prisoner: Prisoner): Prisoner {
-    for (
-      let matchesPlayed = 0;
-      matchesPlayed < HISTORY_LEN;
-      ++matchesPlayed
-    ) {
-      const binMaxNum = Math.pow(2, matchesPlayed * 2);
-      for (let history = 0; history < binMaxNum; ++history) {
-        if (Math.random() > MUTATE_PROB) {
-          continue;
-        }
-        const key = MovesTable.hashMove(history.toString(2), binMaxNum);
+  public static mutate(prisoner: Prisoner, random = Math.random): Prisoner {
+    for (const key of HISTORY_KEYS) {
+      if (random() < MUTATE_PROB) {
         prisoner.moves.setMove(key, !prisoner.moves.getMove(key));
       }
     }
-
     return prisoner;
   }
 
   public static scale(prisoners: Prisoner[]): number[] {
-    const min = prisoners.reduce((min, prisoner) => Math.min(min, prisoner.score), prisoners[0].score);
-    const max = prisoners.reduce((max, prisoner) => Math.max(max, prisoner.score), prisoners[0].score);
-    const total = prisoners.reduce((total, prisoner) => total + prisoner.score, 0);
-    const avg = total / prisoners.length;
+    if (prisoners.length === 0) return [];
+    const scores = prisoners.map(prisoner => prisoner.score);
+    const min = scores.reduce((a, b) => Math.min(a, b));
+    const max = scores.reduce((a, b) => Math.max(a, b));
+    if (min === max) return scores;
+    const avg = scores.reduce((sum, score) => sum + score, 0) / scores.length;
 
-    const nonnegative = min > (PLAYER_MAX_MULT * avg - max) / (PLAYER_MAX_MULT - 1);
-    const delta = nonnegative ? max - avg : avg - min;
-    const a = nonnegative ? (PLAYER_MAX_MULT - 1) * avg / delta : avg / delta;
-    const b = nonnegative ? avg * (max - PLAYER_MAX_MULT * avg) / delta : -min * avg / delta;
-
-    return prisoners.map(prisoner => a * prisoner.score + b);
-  }
-
-  private static lastSelectedPrisoner: Prisoner;
-  public static selection(prisoners: Prisoner[]): Prisoner {
-    const scores = this.scale(prisoners);
-    const scoreSum = scores.reduce((total, score) => total + score, 0);
-    let targetScore = Math.random() * scoreSum;
-    let prisonerIndex = Math.floor(Math.random() * scores.length);
-
-    while (targetScore > 0) {
-      if (++prisonerIndex >= scores.length) {
-        prisonerIndex = 0;
-      }
-
-      if (prisoners[prisonerIndex] === this.lastSelectedPrisoner) {
-        continue;
-      }
-
-      targetScore -= scores[prisonerIndex];
+    if (min > (PLAYER_MAX_MULT * avg - max) / (PLAYER_MAX_MULT - 1)) {
+      const slope = (PLAYER_MAX_MULT - 1) * avg / (max - avg);
+      return scores.map(score => Math.max(0, avg + slope * (score - avg)));
     }
-
-    this.lastSelectedPrisoner = prisoners[prisonerIndex];
-    return this.lastSelectedPrisoner;
+    return scores.map(score => avg * (score - min) / (avg - min));
   }
 
-  public static breed(prisoners: Prisoner[]): Prisoner[] {
+  public static selection(prisoners: Prisoner[], random = Math.random): Prisoner {
+    return this.draw(prisoners, this.scale(prisoners), random);
+  }
+
+  private static draw(prisoners: Prisoner[], weights: number[], random: () => number): Prisoner {
+    if (prisoners.length === 0) throw new RangeError("Cannot select from an empty population");
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    const roll = random();
+    if (total === 0) return prisoners[Math.floor(roll * prisoners.length)];
+
+    const target = roll * total;
+    let cumulative = 0;
+    let lastPositive = 0;
+    for (let i = 0; i < weights.length; ++i) {
+      if (weights[i] > 0) lastPositive = i;
+      cumulative += weights[i];
+      if (target < cumulative) return prisoners[i];
+    }
+    // Floating-point multiplication can round a target up to the total.
+    return prisoners[lastPositive];
+  }
+
+  public static breed(prisoners: Prisoner[], random = Math.random): Prisoner[] {
     const children: Prisoner[] = [];
-
+    const weights = this.scale(prisoners);
     while (children.length < prisoners.length) {
-      const prisoner1 = this.selection(prisoners);
-      const prisoner2 = this.selection(prisoners);
-
-      const newPrisoners = this.crossover(prisoner1, prisoner2).map(childPrisoner => this.mutate(childPrisoner));
-      children.push(newPrisoners[0]);
-      if (children.length < prisoners.length) {
-        children.push(newPrisoners[1]);
+      const first = this.draw(prisoners, weights, random);
+      const second = this.draw(prisoners, weights, random);
+      const pair = this.crossover(first, second, random);
+      for (const child of pair) {
+        this.mutate(child, random);
+        if (children.length < prisoners.length) children.push(child);
       }
     }
-
     return children;
   }
 }

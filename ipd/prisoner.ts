@@ -1,22 +1,18 @@
-import { HISTORY_LEN, NICE_STEPS } from "./constants";
+import { HISTORY_KEYS, HISTORY_LEN, NICE_STEPS } from "./constants";
 import { MovesTable } from "./moves-table";
+
+export function cooperationBucket(level: number): number {
+    return NICE_STEPS.find(step => level >= step) ?? 0;
+}
 
 export class Prisoner {
     private static newPrisonerId = 0;
-
-    public moves = new MovesTable();
     public score = 0;
-    public name: string;
 
-    constructor(name?: string) {
-        this.name = name || (Prisoner.newPrisonerId++).toString();
-    }
+    constructor(public name = String(Prisoner.newPrisonerId++), public moves = new MovesTable()) {}
 
     public play(moveHistory: string, matchesPlayed: number): boolean {
-        debugger;
-        const key = MovesTable.hashMove(moveHistory, matchesPlayed);
-        // console.log(key, this.moves.getMove(key), moveHistory, matchesPlayed);
-        return this.moves.getMove(key);
+        return this.moves.getMove(MovesTable.hashMove(moveHistory, matchesPlayed));
     }
 
     public getCoopLevel(): number {
@@ -24,32 +20,20 @@ export class Prisoner {
     }
 
     public getCoopStep(): number {
-        const coopLevel = this.getCoopLevel();
-        return NICE_STEPS.find(step => coopLevel > step);
+        return cooperationBucket(this.getCoopLevel());
     }
 
     public clone(): Prisoner {
-        const clone = new Prisoner(this.name + '-clone');
-        clone.moves = this.moves.clone();
+        const clone = new Prisoner(this.name + '-clone', this.moves.clone());
         clone.score = this.score;
-
         return clone;
     }
 
     public toString(): string {
-        let str = '';
-        for (let matchesPlayed = 0; matchesPlayed <= HISTORY_LEN; ++matchesPlayed) {
-            const binMaxNum = Math.pow(2, matchesPlayed * 2);
-            for (let i = 0; i < binMaxNum; ++i) {
-                const key = MovesTable.hashMove(i.toString(2), matchesPlayed);
-                str += this.moves.getMove(key) ? 'C' : 'D';
-                // console.log(key, this.moves.getMove(key));
-            }
-
-            str += '; ';
-        }
-        str += this.getCoopLevel().toFixed(2);
-
-        return str;
+        const decisions = HISTORY_KEYS.map(key => this.moves.getMove(key) ? 'C' : 'D');
+        const groups = Array.from({ length: HISTORY_LEN + 1 }, (_, rounds) =>
+            decisions.splice(0, 4 ** rounds).join('')
+        );
+        return [...groups, this.getCoopLevel().toFixed(2)].join('; ');
     }
 }
